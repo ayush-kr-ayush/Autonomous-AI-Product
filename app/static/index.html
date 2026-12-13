@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autonomous AI Product & Engineering Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
+
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <span class="h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
+      <h1 class="font-semibold text-base tracking-tight">Autonomous Product & Engineering Agent</h1>
+      <span id="healthBadge" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Connecting...</span>
+    </div>
+    <div class="flex items-center gap-3 text-xs text-slate-400">
+      <a href="/docs" target="_blank" class="hover:text-sky-400 underline">Swagger API Docs</a>
+      <button onclick="resetDemoThread()" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+        + New Thread
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+
+    <!-- Left Column: Scenario Presets + Conversation -->
+    <section class="lg:col-span-6 border-r border-slate-800 flex flex-col h-[calc(100vh-57px)]">
+      <!-- Quick Scenario Presets -->
+      <div class="p-3 border-b border-slate-800 bg-slate-900/40">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 mb-2 font-semibold">1-Click Demo Scenarios</div>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="loadScenario('bug')" class="text-xs px-2.5 py-1 rounded bg-sky-950/70 hover:bg-sky-900 text-sky-300 border border-sky-800/70">
+            1. Collection Bug
+          </button>
+          <button onclick="loadScenario('req')" class="text-xs px-2.5 py-1 rounded bg-indigo-950/70 hover:bg-indigo-900 text-indigo-300 border border-indigo-800/70">
+            2. Vague Feature
+          </button>
+          <button onclick="loadScenario('call')" class="text-xs px-2.5 py-1 rounded bg-amber-950/70 hover:bg-amber-900 text-amber-300 border border-amber-800/70">
+            3. 7 PM Calling Policy
+          </button>
+          <button onclick="loadScenario('conflict')" class="text-xs px-2.5 py-1 rounded bg-purple-950/70 hover:bg-purple-900 text-purple-300 border border-purple-800/70">
+            4. PRD Conflict
+          </button>
+          <button onclick="loadScenario('fail')" class="text-xs px-2.5 py-1 rounded bg-rose-950/70 hover:bg-rose-900 text-rose-300 border border-rose-800/70">
+            5. Test Fail & Escalate
+          </button>
+        </div>
+      </div>
+
+      <!-- Thread Controls -->
+      <div class="px-4 py-2 border-b border-slate-800 bg-slate-900/20 flex flex-wrap items-center gap-3 text-xs">
+        <label class="flex items-center gap-1.5 text-slate-400">
+          Thread:
+          <input id="threadInput" type="text" value="demo_thread_1"
+            class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 w-36 focus:outline-none focus:border-sky-500" />
+        </label>
+        <button onclick="fetchThreadState()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Load</button>
+        <label class="flex items-center gap-1.5 text-slate-400">
+          Role:
+          <select id="requesterInput" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200">
+            <option value="ops_user">ops_user</option>
+            <option value="ops_lead">ops_lead</option>
+            <option value="product_lead">product_lead</option>
+            <option value="eng_lead">eng_lead</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-1.5 text-slate-400 ml-auto cursor-pointer">
+          <input id="forceFailInput" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-rose-500" />
+          <span>force_test_fail</span>
+        </label>
+      </div>
+
+      <!-- Chat Feed -->
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div class="text-center text-xs text-slate-500 py-8">
+          Select a 1-click scenario above or type a message below to start a thread.
+        </div>
+      </div>
+
+      <!-- Composer -->
+      <form onsubmit="sendMessage(event)" class="p-3 border-t border-slate-800 bg-slate-900/60 flex gap-2">
+        <input id="messageInput" type="text" required
+          placeholder="Describe a bug, feature request, or answer a clarifying question..."
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+        <button id="sendBtn" type="submit"
+          class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium transition">
+          Send
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Column: Live State, HITL Approvals, PRD, Investigation & Audit -->
+    <section class="lg:col-span-6 flex flex-col h-[calc(100vh-57px)] bg-slate-900/20">
+      <!-- Status Strip -->
+      <div class="px-5 py-3 border-b border-slate-800 bg-slate-900/40 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-slate-400">Status:</span>
+          <span id="statusBadge" class="px-2.5 py-0.5 rounded-full font-semibold bg-slate-800 text-slate-300">idle</span>
+          <span class="text-slate-400 ml-2">Category:</span>
+          <span id="categoryBadge" class="px-2.5 py-0.5 rounded-full font-semibold bg-slate-800 text-slate-300">unclassified</span>
+        </div>
+        <div id="metaCounters" class="text-xs text-slate-400">
+          Approvals: 0 · Conflicts: 0 · Audit Events: 0
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-800 px-4 text-xs font-medium bg-slate-900/20">
+        <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn px-3 py-2.5 border-b-2 border-sky-500 text-sky-400">Overview & Approvals</button>
+        <button onclick="switchTab('prd')" id="tab-prd" class="tab-btn px-3 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">PRD & Conflicts</button>
+        <button onclick="switchTab('investigation')" id="tab-investigation" class="tab-btn px-3 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">Investigation & PR</button>
+        <button onclick="switchTab('audit')" id="tab-audit" class="tab-btn px-3 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">Audit Trail</button>
+      </div>
+
+      <!-- Tab Content -->
+      <div id="tabContent" class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+        <div class="text-slate-500 text-xs">No active thread loaded yet.</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    let currentState = null;
+    let activeTab = 'overview';
+
+    const SCENARIOS = {
+      bug: {
+        thread: 'demo_bug_1',
+        requester: 'ops_user',
+        forceFail: false,
+        prompt: 'The collection dashboard is showing incorrect numbers.',
+        hint: 'Follow-up tip: Reply "Today collected total includes pending payments too."'
+      },
+      req: {
+        thread: 'demo_req_1',
+        requester: 'ops_lead',
+        forceFail: false,
+        prompt: 'We need AI to improve agent productivity.',
+        hint: 'Follow-up tip: Reply "Build a real-time call summary assistant for all agents."'
+      },
+      call: {
+        thread: 'demo_call_1',
+        requester: 'ops_user',
+        forceFail: false,
+        prompt: 'The system is not allowing agents to call customers after 7 PM. Please fix this.',
+        hint: ''
+      },
+      conflict: {
+        thread: 'demo_prd_conflict_1',
+        requester: 'product_lead',
+        forceFail: false,
+        prompt: 'Build a real-time call summary assistant for all agents.',
+        hint: 'Follow-up tip: Then send "Actually make it batch mode instead of real-time."'
+      },
+      fail: {
+        thread: 'demo_fail_1',
+        requester: 'ops_user',
+        forceFail: true,
+        prompt: 'Dashboard collection numbers are wrong.',
+        hint: ''
+      }
+    };
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        const badge = document.getElementById('healthBadge');
+        badge.textContent = data.status === 'ok'
+          ? `API Online · ${data.llm_stats.live_llm_enabled ? 'Live LLM' : 'Deterministic Engine'}`
+          : 'API Degraded';
+        badge.className = 'text-xs px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-800/70';
+      } catch {
+        const badge = document.getElementById('healthBadge');
+        badge.textContent = 'API Offline';
+        badge.className = 'text-xs px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800';
+      }
+    }
+
+    function loadScenario(key) {
+      const s = SCENARIOS[key];
+      document.getElementById('threadInput').value = `${s.thread}_${Math.floor(Math.random() * 900 + 100)}`;
+      document.getElementById('requesterInput').value = s.requester;
+      document.getElementById('forceFailInput').checked = s.forceFail;
+      document.getElementById('messageInput').value = s.prompt;
+      currentState = null;
+      document.getElementById('chatMessages').innerHTML = s.hint
+        ? `<div class="text-xs bg-slate-900 border border-slate-800 rounded p-2.5 text-slate-400">${s.hint}</div>`
+        : '';
+      renderRightPanel();
+    }
+
+    function resetDemoThread() {
+      document.getElementById('threadInput').value = `thread_${Math.floor(Math.random() * 9000 + 1000)}`;
+      document.getElementById('forceFailInput').checked = false;
+      document.getElementById('messageInput').value = '';
+      currentState = null;
+      document.getElementById('chatMessages').innerHTML = '<div class="text-center text-xs text-slate-500 py-8">New thread ready. Send a message below.</div>';
+      renderRightPanel();
+    }
+
+    async function fetchThreadState() {
+      const threadId = document.getElementById('threadInput').value.trim();
+      if (!threadId) return;
+      const res = await fetch(`/threads/${encodeURIComponent(threadId)}`);
+      if (!res.ok) {
+        alert('Thread not found yet. Send a message to create it.');
+        return;
+      }
+      const data = await res.json();
+      currentState = data.state;
+      renderChat();
+      renderRightPanel();
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const threadId = document.getElementById('threadInput').value.trim() || 'demo_thread_1';
+      const requester = document.getElementById('requesterInput').value;
+      const message = document.getElementById('messageInput').value.trim();
+      const forceTestFail = document.getElementById('forceFailInput').checked;
+      if (!message) return;
+
+      const btn = document.getElementById('sendBtn');
+      btn.disabled = true;
+      btn.textContent = '...';
+
+      try {
+        const res = await fetch('/message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            thread_id: threadId,
+            requester,
+            message,
+            force_test_fail: forceTestFail
+          })
+        });
+        const data = await res.json();
+        currentState = data.state;
+        document.getElementById('messageInput').value = '';
+        renderChat();
+        renderRightPanel();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send';
+      }
+    }
+
+    async function decideApproval(approvalId, approved) {
+      const threadId = document.getElementById('threadInput').value.trim();
+      const res = await fetch('/approvals/decide', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          thread_id: threadId,
+          approval_id: approvalId,
+          approved,
+          decided_by: 'ayush_reviewer'
+        })
+      });
+      const data = await res.json();
+      currentState = data.state;
+      renderChat();
+      renderRightPanel();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.className = 'tab-btn px-3 py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200';
+      });
+      document.getElementById(`tab-${tab}`).className = 'tab-btn px-3 py-2.5 border-b-2 border-sky-500 text-sky-400';
+      renderRightPanel();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderChat() {
+      const box = document.getElementById('chatMessages');
+      if (!currentState || !currentState.messages?.length) return;
+      box.innerHTML = currentState.messages.map(m => {
+        const isUser = m.role === 'user';
+        return `
+          <div class="flex flex-col ${isUser ? 'items-end' : 'items-start'}">
+            <span class="text-[10px] text-slate-500 mb-1 px-1">${escapeHtml(m.sender || m.role)}</span>
+            <div class="max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
+              isUser
+                ? 'bg-sky-600 text-white'
+                : 'bg-slate-900 border border-slate-800 text-slate-200'
+            }">${escapeHtml(m.content)}</div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderRightPanel() {
+      const statusBadge = document.getElementById('statusBadge');
+      const categoryBadge = document.getElementById('categoryBadge');
+      const counters = document.getElementById('metaCounters');
+      const content = document.getElementById('tabContent');
+
+      if (!currentState) {
+        statusBadge.textContent = 'idle';
+        categoryBadge.textContent = 'unclassified';
+        counters.textContent = 'Approvals: 0 · Conflicts: 0 · Audit Events: 0';
+        content.innerHTML = '<div class="text-slate-500 text-xs">No active thread loaded yet.</div>';
+        return;
+      }
+
+      const st = currentState.status || 'unknown';
+      const statusColors = {
+        gathering_info: 'bg-amber-950 text-amber-300 border border-amber-800',
+        in_progress: 'bg-sky-950 text-sky-300 border border-sky-800',
+        awaiting_approval: 'bg-purple-950 text-purple-300 border border-purple-800',
+        resolved: 'bg-emerald-950 text-emerald-300 border border-emerald-800',
+        escalated: 'bg-rose-950 text-rose-300 border border-rose-800'
+      };
+      statusBadge.textContent = st;
+      statusBadge.className = `px-2.5 py-0.5 rounded-full font-semibold ${statusColors[st] || 'bg-slate-800 text-slate-300'}`;
+      categoryBadge.textContent = currentState.category || 'unclassified';
+
+      const approvals = currentState.approvals || [];
+      const conflicts = currentState.prd?.conflicts || [];
+      const audits = currentState.audit_trail || [];
+      counters.textContent = `Approvals: ${approvals.length} · Conflicts: ${conflicts.length} · Audit Events: ${audits.length}`;
+
+      if (activeTab === 'overview') {
+        const approvalsHtml = approvals.length
+          ? approvals.map(a => `
+              <div class="p-3.5 rounded-lg bg-slate-900 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-purple-300">${escapeHtml(a.action_type)} (${escapeHtml(a.id)})</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(a.status)}</span>
+                </div>
+                <p class="text-xs text-slate-300">${escapeHtml(a.summary)}</p>
+                ${a.status === 'pending' ? `
+                  <div class="flex gap-2 pt-1">
+                    <button onclick="decideApproval('${escapeHtml(a.id)}', true)"
+                      class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium">
+                      Approve Action
+                    </button>
+                    <button onclick="decideApproval('${escapeHtml(a.id)}', false)"
+                      class="px-3 py-1 rounded bg-rose-700 hover:bg-rose-600 text-white text-xs font-medium">
+                      Reject
+                    </button>
+                  </div>
+                ` : `<div class="text-[11px] text-slate-400">Decided by: ${escapeHtml(a.decided_by || 'reviewer')}</div>`}
+              </div>
+            `).join('')
+          : '<div class="text-xs text-slate-500">No approval gates triggered on this thread.</div>';
+
+        const facts = (currentState.known_facts || []).map(f => `<li>${escapeHtml(f)}</li>`).join('') || '<li class="text-slate-500">None yet</li>';
+        const questions = (currentState.questions_asked || []).map(q => `<li>${escapeHtml(q)}</li>`).join('') || '<li class="text-slate-500">None asked</li>';
+
+        content.innerHTML = `
+          <div>
+            <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Human-in-the-Loop (HITL) Approval Gates</h3>
+            <div class="space-y-2">${approvalsHtml}</div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-lg bg-slate-900 border border-slate-800">
+              <h4 class="text-xs font-semibold text-slate-300 mb-1.5">Known Facts</h4>
+              <ul class="list-disc list-inside text-xs text-slate-300 space-y-1">${facts}</ul>
+            </div>
+            <div class="p-3.5 rounded-lg bg-slate-900 border border-slate-800">
+              <h4 class="text-xs font-semibold text-slate-300 mb-1.5">Clarifying Questions Asked</h4>
+              <ul class="list-disc list-inside text-xs text-slate-300 space-y-1">${questions}</ul>
+            </div>
+          </div>
+        `;
+      } else if (activeTab === 'prd') {
+        const prd = currentState.prd;
+        if (!prd) {
+          content.innerHTML = '<div class="text-xs text-slate-500">No PRD generated for this thread yet.</div>';
+          return;
+        }
+        const conflictHtml = conflicts.length
+          ? conflicts.map(c => `
+              <div class="p-3 rounded-lg bg-amber-950/40 border border-amber-800/70 text-xs space-y-1">
+                <div class="font-semibold text-amber-300">Conflict Preserved (${escapeHtml(c.topic || 'Requirement Conflict')})</div>
+                <div class="text-slate-300"><strong>Prior:</strong> ${escapeHtml(c.existing_statement)}</div>
+                <div class="text-slate-300"><strong>New (${escapeHtml(c.raised_by)}):</strong> ${escapeHtml(c.conflicting_statement)}</div>
+              </div>
+            `).join('')
+          : '<div class="text-xs text-slate-500">No stakeholder conflicts recorded.</div>';
+
+        content.innerHTML = `
+          <div class="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-sky-300 text-sm">${escapeHtml(prd.title)}</h3>
+              <span class="text-xs px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800">PRD v${prd.version}</span>
+            </div>
+            <p class="text-xs text-slate-300"><strong>Problem Statement:</strong> ${escapeHtml(prd.problem_statement)}</p>
+            <div>
+              <div class="text-xs font-semibold text-slate-300 mb-1">Functional Requirements</div>
+              <ul class="list-disc list-inside text-xs text-slate-300 space-y-1">
+                ${(prd.functional_requirements || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}
+              </ul>
+            </div>
+            <div>
+              <div class="text-xs font-semibold text-slate-300 mb-1">Acceptance Criteria</div>
+              <ul class="list-disc list-inside text-xs text-slate-300 space-y-1">
+                ${(prd.acceptance_criteria || []).map(ac => `<li>${escapeHtml(ac)}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+          <div>
+            <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Stakeholder Conflicts</h3>
+            <div class="space-y-2">${conflictHtml}</div>
+          </div>
+        `;
+      } else if (activeTab === 'investigation') {
+        const inv = currentState.bug_investigation;
+        const pr = currentState.pr_created;
+        if (!inv && !pr) {
+          content.innerHTML = '<div class="text-xs text-slate-500">No bug investigation or PR details on this thread.</div>';
+          return;
+        }
+        content.innerHTML = `
+          ${pr ? `
+            <div class="p-3.5 rounded-lg bg-emerald-950/40 border border-emerald-800/70 text-xs space-y-1">
+              <div class="font-semibold text-emerald-300">Pull Request Created: ${escapeHtml(pr.pr_id || pr.id || 'PR-CREATED')}</div>
+              <div class="text-slate-300">Branch: <code class="text-emerald-200">${escapeHtml(pr.branch || '')}</code></div>
+              <div class="text-slate-300">${escapeHtml(pr.title || '')}</div>
+            </div>
+          ` : ''}
+          ${inv ? `
+            <div class="p-4 rounded-lg bg-slate-900 border border-slate-800 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-200">Root Cause & Sandbox Verification</span>
+                <span class="px-2 py-0.5 rounded font-semibold ${inv.test_passed ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">
+                  Tests Passed: ${inv.test_passed}
+                </span>
+              </div>
+              <div><strong>Root Cause:</strong> <span class="text-slate-300">${escapeHtml(inv.root_cause_hypothesis)}</span></div>
+              <div><strong>Expected:</strong> <span class="text-slate-300">${escapeHtml(inv.expected_behavior)}</span></div>
+              <div><strong>Actual:</strong> <span class="text-slate-300">${escapeHtml(inv.actual_behavior)}</span></div>
+              ${inv.escalated ? `<div class="p-2.5 rounded bg-rose-950/50 border border-rose-800 text-rose-200"><strong>Escalated:</strong> ${escapeHtml(inv.escalation_reason)}</div>` : ''}
+              ${inv.proposed_fix ? `
+                <div>
+                  <div class="font-semibold text-slate-300 mb-1">Proposed Code Patch</div>
+                  <pre class="p-3 rounded bg-slate-950 border border-slate-800 overflow-x-auto text-[11px] text-sky-200">${escapeHtml(inv.proposed_fix)}</pre>
+                </div>
+              ` : ''}
+              ${inv.test_output ? `
+                <div>
+                  <div class="font-semibold text-slate-300 mb-1">Sandbox Test Runner Output</div>
+                  <pre class="p-3 rounded bg-slate-950 border border-slate-800 overflow-x-auto text-[11px] text-slate-300">${escapeHtml(inv.test_output)}</pre>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+        `;
+      } else if (activeTab === 'audit') {
+        content.innerHTML = audits.length
+          ? `<div class="space-y-2">${audits.map((ev, idx) => `
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-xs">
+                <div class="flex justify-between text-slate-400 mb-1">
+                  <span class="font-semibold text-sky-300">#${idx + 1} · ${escapeHtml(ev.action || ev.event || 'event')}</span>
+                  <span>${escapeHtml(ev.timestamp || '')}</span>
+                </div>
+                <div class="text-slate-300">${escapeHtml(ev.details || JSON.stringify(ev))}</div>
+              </div>
+            `).join('')}</div>`
+          : '<div class="text-xs text-slate-500">No audit trail events yet.</div>';
+      }
+    }
+
+    checkHealth();
+  </script>
+</body>
+</html>
